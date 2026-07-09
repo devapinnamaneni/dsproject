@@ -1,0 +1,712 @@
+"""
+🎬 Complete Movie Recommendation System with Telugu Movies
+All-in-One File - Just run this!
+Features: Content-Based, Collaborative, Hybrid, Search, Telugu Movies
+"""
+
+# ==================== IMPORTS ====================
+import pandas as pd
+import numpy as np
+import os
+import zipfile
+import requests
+from flask import Flask, render_template_string, request, jsonify
+from sklearn.metrics.pairwise import cosine_similarity
+from sklearn.feature_extraction.text import TfidfVectorizer
+import webbrowser
+import threading
+import time
+
+# ==================== TELUGU MOVIES DATA ====================
+TELUGU_MOVIES = [
+    # Blockbuster Hits
+    {'movieId': 10001, 'title': 'RRR', 'genres': 'Action|Drama|Musical'},
+    {'movieId': 10002, 'title': 'Baahubali: The Beginning', 'genres': 'Action|Drama|Fantasy'},
+    {'movieId': 10003, 'title': 'Baahubali 2: The Conclusion', 'genres': 'Action|Drama|Fantasy'},
+    {'movieId': 10004, 'title': 'Pushpa: The Rise', 'genres': 'Action|Drama|Thriller'},
+    {'movieId': 10005, 'title': 'KGF: Chapter 1', 'genres': 'Action|Crime|Drama'},
+    {'movieId': 10006, 'title': 'KGF: Chapter 2', 'genres': 'Action|Crime|Drama'},
+    {'movieId': 10007, 'title': 'Arjun Reddy', 'genres': 'Romance|Drama'},
+    {'movieId': 10008, 'title': 'Geetha Govindam', 'genres': 'Comedy|Romance'},
+    {'movieId': 10009, 'title': 'Ala Vaikunthapurramuloo', 'genres': 'Action|Comedy|Drama'},
+    {'movieId': 10010, 'title': 'Sarkaru Vaari Paata', 'genres': 'Action|Drama'},
+    {'movieId': 10011, 'title': 'Akhanda', 'genres': 'Action|Drama'},
+    {'movieId': 10012, 'title': 'Vakeel Saab', 'genres': 'Drama|Thriller'},
+    {'movieId': 10013, 'title': 'Rangasthalam', 'genres': 'Action|Drama|Romance'},
+    {'movieId': 10014, 'title': 'Bharat Ane Nenu', 'genres': 'Drama|Political'},
+    {'movieId': 10015, 'title': 'Mahanati', 'genres': 'Biography|Drama|History'},
+    {'movieId': 10016, 'title': 'Fidaa', 'genres': 'Romance|Comedy|Drama'},
+    {'movieId': 10017, 'title': 'Tholi Prema', 'genres': 'Romance|Comedy|Drama'},
+    {'movieId': 10018, 'title': 'Chalo', 'genres': 'Comedy|Romance|Action'},
+    {'movieId': 10019, 'title': 'Hello', 'genres': 'Comedy|Romance'},
+    {'movieId': 10020, 'title': 'Jersey', 'genres': 'Sports|Drama'},
+    {'movieId': 10021, 'title': 'Goodachari', 'genres': 'Action|Thriller'},
+    {'movieId': 10022, 'title': 'Evaru', 'genres': 'Crime|Drama|Thriller'},
+    {'movieId': 10023, 'title': 'Major', 'genres': 'Biography|Drama|War'},
+    {'movieId': 10024, 'title': 'Sye Raa Narasimha Reddy', 'genres': 'Action|Drama|History'},
+    {'movieId': 10025, 'title': 'Devara', 'genres': 'Action|Drama'},
+    {'movieId': 10026, 'title': 'Game Changer', 'genres': 'Action|Drama'},
+    {'movieId': 10027, 'title': 'Guntur Kaaram', 'genres': 'Action|Drama|Romance'},
+    {'movieId': 10028, 'title': 'Salaar: Part 1 - Ceasefire', 'genres': 'Action|Drama'},
+    {'movieId': 10029, 'title': 'Virupaksha', 'genres': 'Horror|Thriller'},
+    {'movieId': 10030, 'title': 'Balagam', 'genres': 'Drama|Family'},
+    {'movieId': 10031, 'title': 'Dasara', 'genres': 'Action|Drama'},
+    {'movieId': 10032, 'title': 'Hi Nanna', 'genres': 'Romance|Drama|Family'},
+    {'movieId': 10033, 'title': 'Baby', 'genres': 'Action|Thriller'},
+    {'movieId': 10034, 'title': 'Mad', 'genres': 'Comedy|Drama'},
+    {'movieId': 10035, 'title': 'Tillu Square', 'genres': 'Comedy|Crime'},
+    {'movieId': 10036, 'title': 'Bhagavanth Kesari', 'genres': 'Action|Drama'},
+    {'movieId': 10037, 'title': 'Skanda', 'genres': 'Action|Romance'},
+    {'movieId': 10038, 'title': 'Ravanasura', 'genres': 'Action|Thriller'},
+    {'movieId': 10039, 'title': 'Vinaro Bhagyamu Vishnu Katha', 'genres': 'Comedy|Drama|Romance'},
+    {'movieId': 10040, 'title': 'Waltair Veerayya', 'genres': 'Action|Comedy'},
+    {'movieId': 10041, 'title': 'Veera Simha Reddy', 'genres': 'Action|Drama'},
+    {'movieId': 10042, 'title': 'Dhamaka', 'genres': 'Action|Comedy'},
+    {'movieId': 10043, 'title': 'Ori Devuda', 'genres': 'Comedy|Romance'},
+    {'movieId': 10044, 'title': 'Ante Sundaraniki', 'genres': 'Comedy|Romance|Drama'},
+    {'movieId': 10045, 'title': 'Bheeshma', 'genres': 'Action|Comedy|Romance'},
+    {'movieId': 10046, 'title': 'Pelli Choopulu', 'genres': 'Comedy|Romance'},
+    {'movieId': 10047, 'title': 'Premam', 'genres': 'Comedy|Romance|Drama'},
+    {'movieId': 10048, 'title': 'Kumari 21F', 'genres': 'Romance|Drama|Thriller'},
+    {'movieId': 10049, 'title': 'Ninnu Kori', 'genres': 'Romance|Drama'},
+    {'movieId': 10050, 'title': 'RX 100', 'genres': 'Action|Romance|Drama'},
+    {'movieId': 10051, 'title': 'Sammohanam', 'genres': 'Romance|Comedy|Drama'},
+    {'movieId': 10052, 'title': 'Chi La Sow', 'genres': 'Romance|Comedy|Drama'},
+    {'movieId': 10053, 'title': 'Manam', 'genres': 'Romance|Comedy|Drama|Fantasy'},
+    {'movieId': 10054, 'title': 'Ye Maaya Chesave', 'genres': 'Romance|Drama'},
+    {'movieId': 10055, 'title': 'Eega', 'genres': 'Action|Fantasy|Romance'},
+    {'movieId': 10056, 'title': 'Jathi Ratnalu', 'genres': 'Comedy|Drama'},
+    {'movieId': 10057, 'title': 'Most Eligible Bachelor', 'genres': 'Comedy|Romance|Drama'},
+    {'movieId': 10058, 'title': 'Bommarillu', 'genres': 'Comedy|Romance|Family'},
+    {'movieId': 10059, 'title': 'Happy Days', 'genres': 'Comedy|Romance|Drama'},
+    {'movieId': 10060, 'title': 'Anand', 'genres': 'Comedy|Romance|Drama'},
+    {'movieId': 10061, 'title': 'Mayabazar', 'genres': 'Fantasy|Drama|Musical'},
+    {'movieId': 10062, 'title': 'Devadasu', 'genres': 'Drama|Romance|Musical'},
+    {'movieId': 10063, 'title': 'Gundamma Katha', 'genres': 'Comedy|Drama|Family'},
+    {'movieId': 10064, 'title': 'Missamma', 'genres': 'Comedy|Drama|Romance'},
+    {'movieId': 10065, 'title': 'Patala Bhairavi', 'genres': 'Fantasy|Drama|Musical'},
+    {'movieId': 10066, 'title': 'Hanu-Man', 'genres': 'Action|Fantasy|Sci-Fi'},
+    {'movieId': 10067, 'title': 'Kalki 2898 AD', 'genres': 'Action|Sci-Fi|Fantasy'},
+    {'movieId': 10068, 'title': 'Pushpa 2: The Rule', 'genres': 'Action|Drama|Thriller'},
+    {'movieId': 10069, 'title': 'Devara Part 2', 'genres': 'Action|Drama'},
+    {'movieId': 10070, 'title': 'Sita Ramam', 'genres': 'Romance|Drama|War'},
+    {'movieId': 10071, 'title': 'Maya', 'genres': 'Horror|Thriller'},
+    {'movieId': 10072, 'title': 'Arundhati', 'genres': 'Horror|Thriller|Drama'},
+    {'movieId': 10073, 'title': 'Bhaagamathie', 'genres': 'Horror|Thriller'},
+    {'movieId': 10074, 'title': 'Kshanam', 'genres': 'Thriller|Drama'},
+    {'movieId': 10075, 'title': 'Nannaku Prematho', 'genres': 'Thriller|Drama|Action'},
+    {'movieId': 10076, 'title': 'Oh Baby', 'genres': 'Comedy|Drama|Fantasy'},
+    {'movieId': 10077, 'title': 'Aruvi', 'genres': 'Drama|Thriller'},
+    {'movieId': 10078, 'title': 'U Turn', 'genres': 'Mystery|Thriller'},
+    {'movieId': 10079, 'title': 'C/O Kancharapalem', 'genres': 'Drama|Romance'},
+    {'movieId': 10080, 'title': 'The Elephant Whisperers', 'genres': 'Documentary|Drama'},
+    {'movieId': 10081, 'title': 'Venky Mama', 'genres': 'Action|Comedy|Drama'},
+    {'movieId': 10082, 'title': 'Sarileru Neekevvaru', 'genres': 'Action|Comedy|Drama'},
+    {'movieId': 10083, 'title': 'Chitralahari', 'genres': 'Comedy|Drama|Romance'},
+    {'movieId': 10084, 'title': 'Ala Modalaindi', 'genres': 'Comedy|Romance'},
+    {'movieId': 10085, 'title': 'AVPL', 'genres': 'Action|Comedy|Drama'},
+    {'movieId': 10086, 'title': 'Naa Saami Ranga', 'genres': 'Action|Drama'},
+    {'movieId': 10087, 'title': 'Eagle', 'genres': 'Action|Thriller'},
+    {'movieId': 10088, 'title': 'Saindhav', 'genres': 'Action|Drama|Thriller'},
+    {'movieId': 10089, 'title': 'Bharateeyans', 'genres': 'Action|Thriller'},
+    {'movieId': 10090, 'title': 'Manamey', 'genres': 'Comedy|Romance|Drama'},
+    {'movieId': 10091, 'title': 'Karthikeya', 'genres': 'Mystery|Thriller|Drama'},
+    {'movieId': 10092, 'title': 'Drushyam', 'genres': 'Thriller|Drama'},
+    {'movieId': 10093, 'title': 'Temper', 'genres': 'Action|Drama'},
+    {'movieId': 10094, 'title': 'Gopala Gopala', 'genres': 'Comedy|Drama|Family'},
+    {'movieId': 10095, 'title': 'S/o Satyamurthy', 'genres': 'Action|Drama|Family'},
+    {'movieId': 10096, 'title': 'A Aa', 'genres': 'Comedy|Romance|Drama'},
+    {'movieId': 10097, 'title': 'Goal', 'genres': 'Sports|Drama'},
+    {'movieId': 10098, 'title': 'Sye', 'genres': 'Sports|Action|Drama'},
+    {'movieId': 10099, 'title': 'Saaho', 'genres': 'Action|Thriller|Drama'},
+    {'movieId': 10100, 'title': 'Bal Ganesh', 'genres': 'Animation|Adventure|Fantasy'},
+]
+
+# ==================== DATA LOADER ====================
+class MovieDataLoader:
+    def __init__(self, data_path='data/'):
+        self.data_path = data_path
+        self.movies = None
+        self.ratings = None
+        self.telugu_movies = None
+        
+    def download_dataset(self):
+        if not os.path.exists(self.data_path):
+            os.makedirs(self.data_path)
+        
+        if os.path.exists(f'{self.data_path}ml-latest-small/movies.csv'):
+            print("✅ Dataset already downloaded!")
+            return True
+        
+        print("📥 Downloading MovieLens dataset...")
+        url = 'https://files.grouplens.org/datasets/movielens/ml-latest-small.zip'
+        
+        try:
+            response = requests.get(url, stream=True)
+            zip_path = f'{self.data_path}ml-latest-small.zip'
+            
+            with open(zip_path, 'wb') as f:
+                for chunk in response.iter_content(chunk_size=8192):
+                    f.write(chunk)
+            
+            print("📦 Extracting files...")
+            with zipfile.ZipFile(zip_path, 'r') as zip_ref:
+                zip_ref.extractall(self.data_path)
+            
+            os.remove(zip_path)
+            print("✅ Dataset downloaded successfully!")
+            return True
+            
+        except Exception as e:
+            print(f"❌ Error: {e}")
+            return False
+    
+    def load_telugu_movies(self):
+        """Load Telugu movies into the dataset"""
+        try:
+            # Create Telugu movies DataFrame
+            self.telugu_movies = pd.DataFrame(TELUGU_MOVIES)
+            print(f"📊 Loaded {len(self.telugu_movies)} Telugu movies")
+            
+            # Merge with existing movies
+            if self.movies is not None:
+                existing_ids = set(self.movies['movieId'])
+                new_movies = self.telugu_movies[~self.telugu_movies['movieId'].isin(existing_ids)]
+                if len(new_movies) > 0:
+                    self.movies = pd.concat([self.movies, new_movies], ignore_index=True)
+                    print(f"📊 Added {len(new_movies)} Telugu movies")
+            
+            return self.telugu_movies
+                
+        except Exception as e:
+            print(f"❌ Error loading Telugu movies: {e}")
+            return None
+    
+    def load_data(self):
+        """Load all data"""
+        try:
+            movies_path = f'{self.data_path}ml-latest-small/movies.csv'
+            ratings_path = f'{self.data_path}ml-latest-small/ratings.csv'
+            
+            if not os.path.exists(movies_path):
+                self.download_dataset()
+            
+            self.movies = pd.read_csv(movies_path)
+            print(f"📊 Loaded {len(self.movies)} movies from MovieLens")
+            
+            self.ratings = pd.read_csv(ratings_path)
+            print(f"📊 Loaded {len(self.ratings)} ratings")
+            
+            # Load Telugu movies (this adds them to the dataset)
+            self.load_telugu_movies()
+            
+            print(f"📊 Total movies: {len(self.movies)}")
+            print(f"🇮🇳 Telugu movies: {len(self.telugu_movies) if self.telugu_movies is not None else 0}")
+            
+            return self.movies, self.ratings
+            
+        except Exception as e:
+            print(f"❌ Error: {e}")
+            return None, None
+
+# ==================== RECOMMENDER ====================
+class MovieRecommender:
+    def __init__(self, movies_df, ratings_df):
+        self.movies = movies_df
+        self.ratings = ratings_df
+        self.user_item_matrix = None
+        self.telugu_titles = set()
+        
+        # Store Telugu movie titles for quick lookup
+        if movies_df is not None:
+            telugu_movies = movies_df[movies_df['movieId'] >= 10001]
+            self.telugu_titles = set(telugu_movies['title'].values)
+        
+    def create_user_item_matrix(self):
+        print("🔄 Creating user-item matrix...")
+        self.user_item_matrix = self.ratings.pivot_table(
+            index='userId', 
+            columns='movieId', 
+            values='rating'
+        ).fillna(0)
+        print(f"✅ Matrix shape: {self.user_item_matrix.shape}")
+        return self.user_item_matrix
+    
+    def is_telugu(self, title):
+        """Check if a movie is Telugu"""
+        return title in self.telugu_titles
+    
+    def content_based_recommendation(self, movie_title, top_n=5):
+        print(f"🔍 Finding movies similar to '{movie_title}'...")
+        
+        self.movies['combined_features'] = self.movies['genres'].fillna('')
+        
+        tfidf = TfidfVectorizer(stop_words='english')
+        tfidf_matrix = tfidf.fit_transform(self.movies['combined_features'])
+        cosine_sim = cosine_similarity(tfidf_matrix, tfidf_matrix)
+        
+        indices = pd.Series(self.movies.index, index=self.movies['title']).drop_duplicates()
+        
+        try:
+            idx = indices[movie_title]
+            sim_scores = list(enumerate(cosine_sim[idx]))
+            sim_scores = sorted(sim_scores, key=lambda x: x[1], reverse=True)
+            sim_scores = sim_scores[1:top_n+1]
+            
+            movie_indices = [i[0] for i in sim_scores]
+            recommendations = self.movies.iloc[movie_indices]
+            
+            print(f"✅ Found {len(recommendations)} recommendations")
+            return recommendations
+            
+        except KeyError:
+            print(f"❌ Movie '{movie_title}' not found")
+            return None
+    
+    def collaborative_filtering(self, user_id, top_n=5):
+        print(f"👤 Finding recommendations for user {user_id}...")
+        
+        if self.user_item_matrix is None:
+            self.create_user_item_matrix()
+        
+        user_similarity = cosine_similarity(self.user_item_matrix)
+        user_similarity_df = pd.DataFrame(
+            user_similarity,
+            index=self.user_item_matrix.index,
+            columns=self.user_item_matrix.index
+        )
+        
+        user_ratings = self.user_item_matrix.loc[user_id]
+        similar_users = user_similarity_df[user_id].sort_values(ascending=False)[1:6]
+        
+        similar_users_ratings = self.user_item_matrix.loc[similar_users.index]
+        weights = similar_users.values.reshape(-1, 1)
+        weighted_ratings = (similar_users_ratings * weights).sum(axis=0) / weights.sum()
+        
+        unrated_movies = weighted_ratings[user_ratings == 0]
+        top_movies = unrated_movies.sort_values(ascending=False).head(top_n)
+        
+        recommendations = self.movies[self.movies['movieId'].isin(top_movies.index)]
+        recommendations = recommendations[['movieId', 'title', 'genres']]
+        
+        print(f"✅ Found {len(recommendations)} recommendations")
+        return recommendations
+    
+    def hybrid_recommendation(self, user_id, movie_title, top_n=5):
+        print(f"🎯 Generating hybrid recommendations...")
+        
+        collab_rec = self.collaborative_filtering(user_id, top_n*2)
+        content_rec = self.content_based_recommendation(movie_title, top_n*2)
+        
+        if collab_rec is not None and content_rec is not None:
+            combined = pd.concat([collab_rec, content_rec])
+            combined = combined.drop_duplicates(subset=['movieId']).head(top_n)
+            print(f"✅ Found {len(combined)} hybrid recommendations")
+            return combined
+        
+        print("❌ Could not generate hybrid recommendations")
+        return None
+
+# ==================== FLASK APP ====================
+app = Flask(__name__)
+
+movies = None
+ratings = None
+recommender = None
+loader = None
+
+def init_recommender():
+    global movies, ratings, recommender, loader
+    
+    if movies is None or ratings is None:
+        print("📊 Loading data...")
+        loader = MovieDataLoader()
+        movies, ratings = loader.load_data()
+        
+        if movies is not None and ratings is not None:
+            print("🔄 Initializing recommender...")
+            recommender = MovieRecommender(movies, ratings)
+            recommender.create_user_item_matrix()
+            print("✅ Ready!")
+
+@app.route('/')
+def home():
+    init_recommender()
+    
+    # Get popular movies
+    popular = ratings.groupby('movieId').agg({
+        'rating': ['count', 'mean']
+    }).reset_index()
+    popular.columns = ['movieId', 'rating_count', 'rating_mean']
+    popular = popular.sort_values(['rating_count', 'rating_mean'], ascending=False)
+    popular = popular.merge(movies, on='movieId')
+    popular = popular[['title', 'genres', 'rating_mean', 'rating_count']].head(12)
+    
+    # Get Telugu movies
+    telugu_movies = []
+    if loader is not None and loader.telugu_movies is not None:
+        telugu_movies = loader.telugu_movies.head(12).to_dict('records')
+    
+    return render_template_string(HTML_TEMPLATE, 
+                         popular_movies=popular.to_dict('records'),
+                         telugu_movies=telugu_movies)
+
+@app.route('/recommend/content', methods=['POST'])
+def content_recommend():
+    init_recommender()
+    data = request.get_json()
+    movie_title = data.get('movie_title', '')
+    
+    if not movie_title:
+        return jsonify({'error': 'Please enter a movie title'}), 400
+    
+    recommendations = recommender.content_based_recommendation(movie_title)
+    
+    if recommendations is not None:
+        rec_list = []
+        for _, row in recommendations.iterrows():
+            rec_list.append({
+                'title': row['title'],
+                'genres': row['genres'],
+                'is_telugu': recommender.is_telugu(row['title'])
+            })
+        return jsonify({'recommendations': rec_list})
+    
+    return jsonify({'error': 'Movie not found'}), 404
+
+@app.route('/recommend/collaborative', methods=['POST'])
+def collaborative_recommend():
+    init_recommender()
+    data = request.get_json()
+    user_id = data.get('user_id', '')
+    
+    if not user_id:
+        return jsonify({'error': 'Please enter a user ID'}), 400
+    
+    try:
+        user_id = int(user_id)
+        if user_id < 1 or user_id > 610:
+            return jsonify({'error': 'User ID must be between 1 and 610'}), 400
+    except ValueError:
+        return jsonify({'error': 'Please enter a valid user ID'}), 400
+    
+    recommendations = recommender.collaborative_filtering(user_id)
+    
+    if recommendations is not None and len(recommendations) > 0:
+        rec_list = []
+        for _, row in recommendations.iterrows():
+            rec_list.append({
+                'title': row['title'],
+                'genres': row['genres'],
+                'is_telugu': recommender.is_telugu(row['title'])
+            })
+        return jsonify({'recommendations': rec_list, 'user_id': user_id})
+    
+    return jsonify({'error': 'No recommendations found'}), 404
+
+@app.route('/recommend/hybrid', methods=['POST'])
+def hybrid_recommend():
+    init_recommender()
+    data = request.get_json()
+    user_id = data.get('user_id', '')
+    movie_title = data.get('movie_title', '')
+    
+    if not user_id or not movie_title:
+        return jsonify({'error': 'Please provide both user ID and movie title'}), 400
+    
+    try:
+        user_id = int(user_id)
+    except ValueError:
+        return jsonify({'error': 'Please enter a valid user ID'}), 400
+    
+    recommendations = recommender.hybrid_recommendation(user_id, movie_title)
+    
+    if recommendations is not None and len(recommendations) > 0:
+        rec_list = []
+        for _, row in recommendations.iterrows():
+            rec_list.append({
+                'title': row['title'],
+                'genres': row['genres'],
+                'is_telugu': recommender.is_telugu(row['title'])
+            })
+        return jsonify({'recommendations': rec_list, 'user_id': user_id})
+    
+    return jsonify({'error': 'No hybrid recommendations found'}), 404
+
+@app.route('/search', methods=['POST'])
+def search_movies():
+    init_recommender()
+    data = request.get_json()
+    query = data.get('query', '').lower()
+    
+    if not query:
+        return jsonify({'error': 'Please enter a search term'}), 400
+    
+    results = movies[movies['title'].str.lower().str.contains(query, na=False)]
+    
+    if len(results) > 0:
+        rec_list = []
+        for _, row in results.head(20).iterrows():
+            rec_list.append({
+                'title': row['title'],
+                'genres': row['genres'],
+                'is_telugu': recommender.is_telugu(row['title'])
+            })
+        return jsonify({'results': rec_list, 'count': len(results)})
+    
+    return jsonify({'error': 'No movies found'}), 404
+
+# ==================== HTML TEMPLATE ====================
+HTML_TEMPLATE = """
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎬 Movie Recommendation System</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .header { text-align: center; color: white; padding: 30px 0; }
+        .header h1 { font-size: 3em; margin-bottom: 10px; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); }
+        .header p { font-size: 1.2em; opacity: 0.9; }
+        
+        .main-content { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px; }
+        .card { background: white; border-radius: 15px; padding: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); transition: transform 0.3s ease; }
+        .card:hover { transform: translateY(-5px); }
+        .card h2 { color: #333; margin-bottom: 15px; border-bottom: 3px solid #667eea; padding-bottom: 10px; }
+        .card input { width: 100%; padding: 12px; margin: 10px 0; border: 2px solid #ddd; border-radius: 8px; font-size: 16px; }
+        .card input:focus { outline: none; border-color: #667eea; }
+        .card button { width: 100%; padding: 12px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; transition: transform 0.2s; }
+        .card button:hover { transform: scale(1.02); }
+        
+        .section { background: white; border-radius: 15px; padding: 25px; margin-bottom: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+        .section h2 { color: #333; margin-bottom: 20px; border-bottom: 3px solid #667eea; padding-bottom: 10px; }
+        .section.telugu { background: linear-gradient(135deg, #ff6b6b 0%, #ffa502 100%); }
+        .section.telugu h2 { color: white; border-bottom-color: white; }
+        
+        .movie-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; }
+        .movie-card { background: #f8f9fa; border-radius: 10px; padding: 15px; text-align: center; transition: transform 0.3s; }
+        .movie-card:hover { transform: translateY(-3px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .movie-card h4 { color: #333; font-size: 14px; margin: 10px 0 5px; }
+        .movie-card .genres { font-size: 12px; color: #666; margin: 5px 0; }
+        .movie-card .rating { color: #f39c12; font-weight: bold; }
+        .movie-card .telugu-badge { background: #ff6b6b; color: white; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: bold; display: inline-block; margin-bottom: 5px; }
+        .movie-card.telugu-card { border: 2px solid #ff6b6b; background: #fff5f5; }
+        
+        .results-section { background: white; border-radius: 15px; padding: 25px; margin-top: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); display: none; }
+        .results-section.active { display: block; }
+        .result-item { padding: 12px; margin: 8px 0; background: #f8f9fa; border-radius: 8px; border-left: 4px solid #667eea; display: flex; justify-content: space-between; align-items: center; }
+        .result-item .title { font-weight: bold; color: #333; }
+        .result-item .genres { color: #666; font-size: 14px; }
+        .result-item .badge { background: #ff6b6b; color: white; padding: 2px 10px; border-radius: 12px; font-size: 11px; font-weight: bold; }
+        .error-message { color: #dc3545; padding: 10px; background: #f8d7da; border-radius: 8px; margin-top: 10px; display: none; }
+        .error-message.active { display: block; }
+        
+        @media (max-width: 768px) { .main-content { grid-template-columns: 1fr; } .header h1 { font-size: 2em; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎬 Movie Recommendation System</h1>
+            <p>Discover your next favorite movie! (Including 100+ Telugu Movies 🇮🇳)</p>
+        </div>
+        
+        <div class="main-content">
+            <div class="card">
+                <h2>🎯 Content-Based</h2>
+                <p style="color:#666;margin-bottom:10px;">Find movies similar to one you like</p>
+                <input type="text" id="contentMovie" placeholder="Enter a movie title" value="Toy Story">
+                <button onclick="getContentRecommendations()">Find Similar Movies</button>
+            </div>
+            
+            <div class="card">
+                <h2>👤 Collaborative Filtering</h2>
+                <p style="color:#666;margin-bottom:10px;">Get personalized recommendations</p>
+                <input type="number" id="collabUserId" placeholder="Enter user ID (1-610)" value="1">
+                <button onclick="getCollaborativeRecommendations()">Get Recommendations</button>
+            </div>
+            
+            <div class="card">
+                <h2>🔀 Hybrid</h2>
+                <p style="color:#666;margin-bottom:10px;">Best of both worlds!</p>
+                <input type="number" id="hybridUserId" placeholder="Enter user ID" value="1">
+                <input type="text" id="hybridMovie" placeholder="Enter a movie title" value="Toy Story">
+                <button onclick="getHybridRecommendations()">Get Hybrid Recommendations</button>
+            </div>
+            
+            <div class="card">
+                <h2>🔍 Search Movies</h2>
+                <p style="color:#666;margin-bottom:10px;">Find movies by title</p>
+                <input type="text" id="searchQuery" placeholder="Search for movies..." value="Star">
+                <button onclick="searchMovies()">Search</button>
+            </div>
+        </div>
+        
+        <div class="section">
+            <h2>🔥 Popular Movies</h2>
+            <div class="movie-grid" id="popularMovies">
+                {% for movie in popular_movies %}
+                <div class="movie-card">
+                    <div class="rating">⭐ {{ "%.1f"|format(movie.rating_mean) }}</div>
+                    <h4>{{ movie.title }}</h4>
+                    <div class="genres">{{ movie.genres }}</div>
+                    <div style="font-size:12px;color:#888;">{{ movie.rating_count }} ratings</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        
+        <div class="section telugu">
+            <h2>🇮🇳 Popular Telugu Movies</h2>
+            <div class="movie-grid" id="teluguMovies">
+                {% for movie in telugu_movies %}
+                <div class="movie-card telugu-card">
+                    <div class="telugu-badge">🇮🇳 TELUGU</div>
+                    <h4>{{ movie.title }}</h4>
+                    <div class="genres">{{ movie.genres }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        
+        <div class="results-section" id="resultsSection">
+            <h3 id="resultsTitle">Recommendations</h3>
+            <div id="resultsContent"></div>
+            <div class="error-message" id="errorMessage"></div>
+        </div>
+    </div>
+    
+    <script>
+        function showResults(title, content) {
+            document.getElementById('resultsSection').classList.add('active');
+            document.getElementById('resultsTitle').textContent = title;
+            document.getElementById('resultsContent').innerHTML = content;
+            document.getElementById('errorMessage').classList.remove('active');
+            document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
+        }
+        
+        function showError(message) {
+            const errorEl = document.getElementById('errorMessage');
+            errorEl.textContent = message;
+            errorEl.classList.add('active');
+            document.getElementById('resultsSection').classList.add('active');
+        }
+        
+        async function makeRequest(url, data) {
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                return await response.json();
+            } catch (error) {
+                showError('Network error: ' + error.message);
+                return null;
+            }
+        }
+        
+        function renderRecommendations(recommendations) {
+            if (!recommendations || recommendations.length === 0) {
+                return '<p>No recommendations found.</p>';
+            }
+            let html = '';
+            recommendations.forEach((item, index) => {
+                const badge = item.is_telugu ? ' <span class="badge">🇮🇳 Telugu</span>' : '';
+                html += `
+                    <div class="result-item">
+                        <div>
+                            <span class="title">${index + 1}. ${item.title}</span>
+                            ${item.genres ? `<span class="genres">(${item.genres})</span>` : ''}
+                            ${badge}
+                        </div>
+                    </div>
+                `;
+            });
+            return html;
+        }
+        
+        async function getContentRecommendations() {
+            const movie = document.getElementById('contentMovie').value.trim();
+            if (!movie) { showError('Please enter a movie title'); return; }
+            const result = await makeRequest('/recommend/content', { movie_title: movie });
+            if (result) {
+                if (result.error) { showError(result.error); }
+                else if (result.recommendations) {
+                    showResults(`🎯 Movies similar to "${movie}"`, renderRecommendations(result.recommendations));
+                }
+            }
+        }
+        
+        async function getCollaborativeRecommendations() {
+            const userId = document.getElementById('collabUserId').value.trim();
+            if (!userId) { showError('Please enter a user ID'); return; }
+            const result = await makeRequest('/recommend/collaborative', { user_id: userId });
+            if (result) {
+                if (result.error) { showError(result.error); }
+                else if (result.recommendations) {
+                    showResults(`👤 Recommendations for User ${result.user_id}`, renderRecommendations(result.recommendations));
+                }
+            }
+        }
+        
+        async function getHybridRecommendations() {
+            const userId = document.getElementById('hybridUserId').value.trim();
+            const movie = document.getElementById('hybridMovie').value.trim();
+            if (!userId || !movie) { showError('Please enter both user ID and movie title'); return; }
+            const result = await makeRequest('/recommend/hybrid', { user_id: userId, movie_title: movie });
+            if (result) {
+                if (result.error) { showError(result.error); }
+                else if (result.recommendations) {
+                    showResults(`🔀 Hybrid Recommendations for User ${result.user_id}`, renderRecommendations(result.recommendations));
+                }
+            }
+        }
+        
+        async function searchMovies() {
+            const query = document.getElementById('searchQuery').value.trim();
+            if (!query) { showError('Please enter a search term'); return; }
+            const result = await makeRequest('/search', { query: query });
+            if (result) {
+                if (result.error) { showError(result.error); }
+                else if (result.results) {
+                    showResults(`🔍 Found ${result.count} movies for "${query}"`, renderRecommendations(result.results));
+                }
+            }
+        }
+    </script>
+</body>
+</html>
+"""
+
+# ==================== RUN THE APP ====================
+if __name__ == '__main__':
+    print("""
+    🎬 MOVIE RECOMMENDATION SYSTEM
+    =============================
+    Features:
+    ✅ Content-Based Recommendations
+    ✅ Collaborative Filtering
+    ✅ Hybrid Recommendations
+    ✅ Search Movies
+    ✅ 100+ Telugu Movies Included! 🇮🇳
+    """)
+    
+    init_recommender()
+    
+    # Open browser automatically
+    def open_browser():
+        time.sleep(2)
+        webbrowser.open('http://127.0.0.1:5000')
+    
+    threading.Thread(target=open_browser).start()
+    
+    print("""
+    🌐 Server running at: http://127.0.0.1:5000
+    📱 Press Ctrl+C to stop the server
+    """)
+    
+    app.run(debug=False, host='127.0.0.1', port=5000)
